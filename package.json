@@ -2,11 +2,14 @@
   "name": "duongtranquockhanhwork-profile",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "fetch": "node profile/fetch.mjs",
     "render": "node profile/render.mjs",
-    "build": "node profile/fetch.mjs && node profile/render.mjs"
+    "build": "node profile/fetch.mjs && node profile/render.mjs",
+    "theme": "node profile/use-theme.mjs"
   },
   "dependencies": {
     "@fontsource/jetbrains-mono": "5.3.1",

@@ -7,6 +7,12 @@ on:
     branches: [main]
     paths: ['profile/**', 'package.json', 'package-lock.json']
   workflow_dispatch:
+    inputs:
+      theme:
+        description: 'Theme to show on the profile (keep = leave it as it is)'
+        type: choice
+        options: [keep, pixel, village]
+        default: keep
 
 permissions:
   contents: write
@@ -30,16 +36,21 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PROFILE_TOKEN: ${{ secrets.PROFILE_TOKEN }}
+      - name: Switch theme
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.theme != 'keep' }}
+        env:
+          THEME: ${{ inputs.theme }}
+        run: node profile/use-theme.mjs "$THEME"
       - name: Render cards
         run: node profile/render.mjs
       - name: Commit if anything changed
         run: |
-          git add cards README.md profile/data.json
+          git add cards README.md profile/data.json profile/config.json
           if git diff --cached --quiet; then
             echo "cards unchanged"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "chore: refresh profile cards"
+          git commit -m "chore: refresh profile cards (theme: $(node -p "require('./profile/config.json').theme"))"
           git push
