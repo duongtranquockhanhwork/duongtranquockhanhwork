@@ -1,0 +1,35 @@
+{
+  "login": "duongtranquockhanhwork",
+  "nameLines": ["DUONG TRAN", "QUOC KHANH"],
+  "fullName": "Dương Trần Quốc Khánh",
+  "role": "Software Engineering student · Ton Duc Thang University",
+  "location": "Ho Chi Minh City, Vietnam",
+  "tagline": "building full-stack web apps & data-driven systems",
+  "photo": { "file": "photo.jpg", "crop": { "left": 150, "top": 110, "size": 660 } },
+  "about": [
+    { "hash": "a1f3c9e", "ref": "HEAD -> main", "msg": "feat: full-stack web — Node.js, Express, Next.js, Prisma" },
+    { "hash": "8c42d07", "msg": "feat: data layer — PostgreSQL, SQLite, Redis" },
+    { "hash": "3e9a1c2", "branch": true, "msg": "research: knowledge graph + ML for Vietnamese stock news" },
+    { "hash": "f0b7e15", "branch": true, "msg": "ops: Docker, RabbitMQ, Nginx — sandboxed code judge" },
+    { "hash": "5c0e8f1", "merge": true, "msg": "merge: ship things that real people use" },
+    { "hash": "0d4b6aa", "msg": "init: CS student in Ho Chi Minh City 🇻🇳" }
+  ],
+  "stack": [
+    ["JavaScript", "siJavascript"], ["TypeScript", "siTypescript"], ["Python", "siPython"], ["C++", "siCplusplus"],
+    ["Node.js", "siNodedotjs"], ["Express", "siExpress"], ["Next.js", "siNextdotjs"], ["Prisma", "siPrisma"],
+    ["PostgreSQL", "siPostgresql"], ["SQLite", "siSqlite"], ["Redis", "siRedis"], ["RabbitMQ", "siRabbitmq"],
+    ["Docker", "siDocker"], ["Nginx", "siNginx"], ["Git", "siGit"], ["Linux", "siLinux"]
+  ],
+  "projects": [
+    { "repo": "duongtranquockhanhwork/graph-based-models", "title": "FinNexus KG" },
+    { "repo": "duongtranquockhanhwork/volunteer-management-system" },
+    { "repo": "duongtranquockhanhwork/go-o-moi-historical-site" },
+    { "repo": "weamon17/codearena", "title": "CodeArena", "note": "team project" }
+  ],
+  "links": [
+    { "label": "GitHub", "icon": "siGithub", "url": "https://github.com/duongtranquockhanhwork" },
+    { "label": "Email", "icon": "siGmail", "url": "" },
+    { "label": "LinkedIn", "icon": "linkedin", "url": "" },
+    { "label": "Facebook", "icon": "siFacebook", "url": "" }
+  ]
+}
