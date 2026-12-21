@@ -4,6 +4,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 
 const here = new URL('.', import.meta.url);
 const config = JSON.parse(await readFile(new URL('config.json', here), 'utf8'));
+const previous = JSON.parse(await readFile(new URL('data.json', here), 'utf8').catch(() => '{}'));
 const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
 
 if (!token) {
@@ -18,7 +19,9 @@ async function gql(query, variables = {}) {
     body: JSON.stringify({ query, variables }),
   });
   const json = await res.json();
-  if (!res.ok || json.errors) throw new Error(JSON.stringify(json.errors || json));
+  if (!res.ok || !json.data?.user) throw new Error(JSON.stringify(json.errors || json));
+  // A project repo that is private, renamed or deleted only nulls its own field: warn and keep going.
+  for (const e of json.errors || []) console.warn(`fetch: warning: ${e.message}`);
   return json.data;
 }
 
@@ -94,7 +97,7 @@ const out = {
   calendar: { total: u.contributionsCollection.contributionCalendar.totalContributions, days },
   projects: config.projects.map((p, i) => {
     const r = data[`p${i}`];
-    if (!r) return null;
+    if (!r) return previous.projects?.[i] ?? null; // keep the last known card for an unreachable repo
     return {
       repo: r.nameWithOwner,
       url: r.url,
