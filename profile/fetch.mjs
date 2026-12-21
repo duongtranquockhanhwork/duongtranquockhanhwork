@@ -4,25 +4,27 @@ import { readFile, writeFile } from 'node:fs/promises';
 
 const here = new URL('.', import.meta.url);
 const config = JSON.parse(await readFile(new URL('config.json', here), 'utf8'));
-const previous = JSON.parse(await readFile(new URL('data.json', here), 'utf8').catch(() => '{}'));
-const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+// PROFILE_TOKEN (a personal token saved as a repo secret) is optional and sees a little more;
+// the built-in Actions token is enough for public data.
+const token = process.env.PROFILE_TOKEN || process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
 
 if (!token) {
   console.log('fetch: no GITHUB_TOKEN, keeping existing data.json');
   process.exit(0);
 }
 
+// GraphQL can answer with part of the data plus errors (a field the token may not read).
+// Keep whatever came back, report the rest, and never fail the workflow over it.
 async function gql(query, variables = {}) {
   const res = await fetch('https://api.github.com/graphql', {
     method: 'POST',
     headers: { Authorization: `bearer ${token}`, 'Content-Type': 'application/json', 'User-Agent': 'profile-cards' },
     body: JSON.stringify({ query, variables }),
   });
-  const json = await res.json();
-  if (!res.ok || !json.data?.user) throw new Error(JSON.stringify(json.errors || json));
-  // A project repo that is private, renamed or deleted only nulls its own field: warn and keep going.
-  for (const e of json.errors || []) console.warn(`fetch: warning: ${e.message}`);
-  return json.data;
+  const json = await res.json().catch(() => ({}));
+  if (json.errors) for (const e of json.errors) console.log(`fetch: warning: ${e.path?.join('.') || ''} ${e.message}`);
+  if (!res.ok) console.log(`fetch: HTTP ${res.status} ${JSON.stringify(json).slice(0, 300)}`);
+  return json.data || null;
 }
 
 const projectFields = config.projects
@@ -63,41 +65,49 @@ const data = await gql(
   { login: config.login },
 );
 
+const old = JSON.parse(await readFile(new URL('data.json', here), 'utf8').catch(() => '{}'));
+if (!data?.user) {
+  console.log('fetch: no user data came back, keeping existing data.json');
+  process.exit(0);
+}
 const u = data.user;
-const repos = u.repositories.nodes;
+const repos = u.repositories?.nodes || [];
 const langBytes = {};
 const langColor = {};
 for (const r of repos) {
-  for (const e of r.languages.edges) {
+  for (const e of r.languages?.edges || []) {
     langBytes[e.node.name] = (langBytes[e.node.name] || 0) + e.size;
     langColor[e.node.name] = e.node.color;
   }
 }
 const levels = { NONE: 0, FIRST_QUARTILE: 1, SECOND_QUARTILE: 2, THIRD_QUARTILE: 3, FOURTH_QUARTILE: 4 };
-const days = u.contributionsCollection.contributionCalendar.weeks
+const cc = u.contributionsCollection;
+const days = (cc?.contributionCalendar.weeks || [])
   .flatMap((w) => w.contributionDays)
   .map((d) => ({ date: d.date, count: d.contributionCount, level: levels[d.contributionLevel] ?? 0 }));
 
 const out = {
   updatedAt: new Date().toISOString(),
-  sample: false,
+  sample: false, // set below
   stats: {
-    commits: u.contributionsCollection.totalCommitContributions + u.contributionsCollection.restrictedContributionsCount,
-    prs: u.pullRequests.totalCount,
-    issues: u.issues.totalCount,
-    stars: repos.reduce((s, r) => s + r.stargazerCount, 0),
-    repos: u.repositories.totalCount,
+    commits: cc ? cc.totalCommitContributions + cc.restrictedContributionsCount : old.stats?.commits ?? null,
+    prs: u.pullRequests?.totalCount ?? old.stats?.prs ?? null,
+    issues: u.issues?.totalCount ?? old.stats?.issues ?? null,
+    stars: u.repositories ? repos.reduce((s, r) => s + r.stargazerCount, 0) : old.stats?.stars ?? null,
+    repos: u.repositories?.totalCount ?? old.stats?.repos ?? null,
   },
-  languages: {
-    unit: 'bytes',
-    items: Object.entries(langBytes)
-      .sort((a, b) => b[1] - a[1])
-      .map(([name, value]) => ({ name, value, color: langColor[name] })),
-  },
-  calendar: { total: u.contributionsCollection.contributionCalendar.totalContributions, days },
+  languages: Object.keys(langBytes).length
+    ? {
+        unit: 'bytes',
+        items: Object.entries(langBytes)
+          .sort((a, b) => b[1] - a[1])
+          .map(([name, value]) => ({ name, value, color: langColor[name] })),
+      }
+    : old.languages,
+  calendar: cc ? { total: cc.contributionCalendar.totalContributions, days } : old.calendar,
   projects: config.projects.map((p, i) => {
     const r = data[`p${i}`];
-    if (!r) return previous.projects?.[i] ?? null; // keep the last known card for an unreachable repo
+    if (!r) return old.projects?.[i] ?? null;
     return {
       repo: r.nameWithOwner,
       url: r.url,
@@ -110,5 +120,6 @@ const out = {
   }),
 };
 
+out.sample = Object.values(out.stats).some((v) => v == null) || out.languages?.unit !== 'bytes';
 await writeFile(new URL('data.json', here), JSON.stringify(out, null, 2) + '\n');
-console.log(`fetch: ok — ${out.stats.repos} repos, ${out.calendar.total} contributions in the last year`);
+console.log(`fetch: ok — ${JSON.stringify(out.stats)}, ${out.calendar?.total} contributions in the last year`);
